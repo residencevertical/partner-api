@@ -20,7 +20,7 @@ commission and the same weekly payout:
   on every conversion), and polls `GET /referrals` to learn which leads converted. §4.
 
 If you only need the machine-readable contract, the OpenAPI document is served at
-`GET /api/partner/v1/openapi.yaml` on every environment (no authentication).
+`GET /api/partner/v1/openapi.yaml` (no authentication).
 
 ## 1. Overview — one program, two integration tiers
 
@@ -98,21 +98,13 @@ sequenceDiagram
     Note over RV,P: Monday: SEPA payout to your IBAN — you invoice us for it
 ```
 
-> **See the program running before you build it**
+> **See the flow running before you build it**
 >
-> We host a working partner site on the test environment — a fictional property portal
-> called *Portal Imobiliar Demo*, built on this exact API:
-> <https://gamma.residencevertical.ro/partner-demo>
->
-> Each listing's button calls `POST /checkout-links` from that site's own backend, then
-> hands the buyer to our checkout with the address pre-filled and the attribution attached;
-> its "Conversiile mele" panel reads back live from `GET /referrals` (§4.2). It is the same
-> flow as §4 below, and the same flow the bundled sample implements — just running against
-> the real API.
->
-> The page itself is restricted to our team and to onboarded partners: tell us and we will
-> enable your address. Your test key works against `/api/partner` from the moment you have
-> it, with or without that.
+> The bundled sample (§7) runs the API-backed flow (§4) on your own computer, with no key.
+> Its button calls `POST /checkout-links` from its own backend, then opens a stand-in for our
+> checkout with the address already filled in. Its "Conversiile mele" panel reads
+> `GET /referrals` (§4.2). The API behind it is a local mock, so the referrals you see are
+> examples and nobody is charged.
 
 ### 2.1 What your user experiences — and what you earn
 
@@ -254,7 +246,7 @@ one, the buyer's email — already filled in, under your co-branding chip.
 Mint a link (server-side, with your API key — the key rules are in §6):
 
 ```bash
-curl -sS -X POST "https://gamma.residencevertical.ro/api/partner/v1/checkout-links" \
+curl -sS -X POST "https://residencevertical.ro/api/partner/v1/checkout-links" \
   -H "Authorization: Bearer $RV_API_KEY" \
   -H "Content-Type: application/json" \
   -d '{
@@ -271,7 +263,7 @@ Response **`201 Created`**:
 ```json
 {
   "checkoutLinkId": "pcl_Ab3dE9f1Gh2jK4mN6pQ8rS0tU1vW3xY5",
-  "url": "https://gamma.residencevertical.ro/c/pcl_Ab3dE9f1Gh2jK4mN6pQ8rS0tU1vW3xY5",
+  "url": "https://residencevertical.ro/c/pcl_Ab3dE9f1Gh2jK4mN6pQ8rS0tU1vW3xY5",
   "expiresAt": "2026-08-20T10:00:00Z",
   "externalReference": "lead-84213"
 }
@@ -366,7 +358,7 @@ not the person.
 
 ```json
 "referral": {
-  "referralUrl": "https://gamma.residencevertical.ro/p/agentia-exemplu",
+  "referralUrl": "https://residencevertical.ro/p/agentia-exemplu",
   "commissionPct": 15,
   "pendingCents": 750,
   "earnedUnpaidCents": 1500,
@@ -376,35 +368,33 @@ not the person.
 
 | Field | Meaning |
 |---|---|
-| `referralUrl` | The link-only URL to put on your site (§3), on this environment's host. Checkout links (§4.1) are minted per lead instead of read from here. |
+| `referralUrl` | The link-only URL to put on your site (§3). Checkout links (§4.1) are minted per lead instead of read from here. |
 | `commissionPct` | Your percentage — the same value as the top-level field. |
 | `pendingCents` | Commission on attributed purchases whose report is still generating (bani). Not earned yet. |
 | `earnedUnpaidCents` | Earned commission waiting for its weekly payout (or sitting in a payout not yet paid). |
 | `paidCentsAllTime` | Total commission already paid out to you, ever. |
 
-### 4.4 Testing on the test environment
+### 4.4 Testing your integration
 
-On the test environment the checkout pages (`/c/<token>` and the `/p` landing included)
-sit behind our team access wall (unlike `/api/partner`, which is open), so an end-to-end
-referral test on `gamma.residencevertical.ro` is something we run **together** at
-onboarding. Everything under `/api/partner` works with your test key at any time: minting
-checkout links, the public resolve, and the tracking endpoints (`GET /me`,
-`GET /referrals`). The local mock (§7) covers the whole loop — mint, resolve, a stand-in
-`/c/<token>` landing, and canned referral data — so you can build your integration and
-reconciliation first.
+**There is no partner test environment at the moment.** Test in two steps:
+
+1. **Build against the local mock (§7).** You don't need a key from us. The mock covers the
+   whole loop — mint, resolve, a stand-in `/c/<token>` landing, and canned referral data —
+   so you can build your integration and reconciliation first.
+2. **Then check it in production with your own key.** Minting checkout links, the public
+   resolve, and the tracking endpoints (`GET /me`, `GET /referrals`) charge nobody. Only a
+   real paid order creates a referral, so plan that test with us first.
 
 ## 5. Environments
 
 | Purpose | Base URL | Notes |
 |---|---|---|
-| Integration / testing | `https://gamma.residencevertical.ro` | Test environment. Data may be reset without notice and the environment may be unavailable during maintenance windows. Use it for building and testing your integration. |
-| Production | `https://residencevertical.ro` | Enabled for your account after go-live sign-off with ResidenceVertical. |
+| Production | `https://residencevertical.ro` | We create your account and issue your API key. The key works from the moment you have it. |
 
-API keys are **environment-specific**: a key issued for the test environment starts with
-`rvp_test_` and a production key starts with `rvp_live_`. A test key never works in
-production and vice versa. Partner accounts and referral ledgers are also per environment.
+Production is the only environment for partners (§4.4 explains how to test). API keys start
+with `rvp_live_`.
 
-All examples use the test base URL. Every path is prefixed with `/api/partner/v1`.
+All examples use the production base URL. Every path is prefixed with `/api/partner/v1`.
 
 ## 6. Authentication and key handling
 
@@ -413,7 +403,7 @@ resolve (§8.2) and the partner name lookup (§8.6), all three called by our own
 tooling rather than by your backend — requires:
 
 ```http
-Authorization: Bearer rvp_test_XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX
+Authorization: Bearer rvp_live_XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX
 ```
 
 Rules:
@@ -421,7 +411,7 @@ Rules:
 - **Server-side only.** The key must live in your backend's secret store. Never embed it in
   browser JavaScript, mobile apps, HTML, public repositories or client-side config — anyone
   holding the key can mint checkout links on your account and read your referral ledger.
-- **HTTPS only.** Both environments are HTTPS; plain HTTP is not served.
+- **HTTPS only.** Plain HTTP is not served.
 - **Rotation.** ResidenceVertical can issue several keys per account (for example one per
   server or per staging/production deployment). Ask for a new key, switch your servers over,
   then ask us to revoke the old one — there is no downtime.
@@ -429,7 +419,7 @@ Rules:
   suspect a leak, contact support at once so we can revoke it.
 - The full plaintext key is shown to ResidenceVertical staff **once** when it is created and
   handed to you through a secure channel; we only store a hash and the first 16 characters
-  (`rvp_test_AbCd123`) for display. Keep your own copy safe.
+  (`rvp_live_AbCd123`) for display. Keep your own copy safe.
 
 Every response, success or error, carries an `X-RV-Request-Id` header. Log it next to your
 own request id — support will ask for it.
@@ -439,14 +429,14 @@ own request id — support will ask for it.
 Prove the key works and read your referral link:
 
 ```bash
-curl -sS "https://gamma.residencevertical.ro/api/partner/v1/me" \
+curl -sS "https://residencevertical.ro/api/partner/v1/me" \
   -H "Authorization: Bearer $RV_API_KEY" | jq '.referral'
 ```
 
 Mint a checkout link for a lead (§4.1):
 
 ```bash
-curl -sS -X POST "https://gamma.residencevertical.ro/api/partner/v1/checkout-links" \
+curl -sS -X POST "https://residencevertical.ro/api/partner/v1/checkout-links" \
   -H "Authorization: Bearer $RV_API_KEY" \
   -H "Content-Type: application/json" \
   -d '{
@@ -459,7 +449,7 @@ curl -sS -X POST "https://gamma.residencevertical.ro/api/partner/v1/checkout-lin
 Put the printed `url` behind your button. Later, see which leads converted (§4.2):
 
 ```bash
-curl -sS "https://gamma.residencevertical.ro/api/partner/v1/referrals?limit=50" \
+curl -sS "https://residencevertical.ro/api/partner/v1/referrals?limit=50" \
   -H "Authorization: Bearer $RV_API_KEY" | jq '.items[] | {externalReference, status, commissionCents}'
 ```
 
@@ -483,7 +473,10 @@ build your integration and your payout reconciliation before a single real refer
 `MOCK_CHECKOUT_LINK_TTL_SECONDS` compresses a link's lifetime into a few seconds so you can
 see the expired state your buyer would get.
 
-When the key arrives, point the same code at this environment with two environment variables
+The mock accepts any key that starts with `rvp_test_`, and those keys work only with the mock.
+It answers `401 unauthorized` to every other key, including the real one we issue you.
+
+When your key arrives, point the same code at production with two environment variables
 (`RV_API_BASE_URL`, `RV_API_KEY`); no code changes.
 
 ## 8. Endpoint reference
@@ -537,12 +530,12 @@ purchases attributed through a checkout link — your `externalReference` plus t
   "partnerId": "…",
   "name": "Agenția Exemplu",
   "slug": "agentia-exemplu",
-  "environment": "test",
+  "environment": "live",
   "commissionPct": 15,
   "reportPriceCents": 5000,
   "currency": "RON",
   "referral": {
-    "referralUrl": "https://gamma.residencevertical.ro/p/agentia-exemplu",
+    "referralUrl": "https://residencevertical.ro/p/agentia-exemplu",
     "commissionPct": 15,
     "pendingCents": 750,
     "earnedUnpaidCents": 1500,
@@ -555,9 +548,9 @@ purchases attributed through a checkout link — your `externalReference` plus t
 }
 ```
 
-`environment` is `test` or `live`. `reportPriceCents` / `currency` are the list price your
-buyers pay (50 lei). Use this endpoint to verify a new key, to read your referral link, and
-to show your own dashboards from the `referral` block (§4.3).
+`environment` is `live` (the local mock returns `test`). `reportPriceCents` / `currency` are
+the list price your buyers pay (50 lei). Use this endpoint to verify a new key, to read your
+referral link, and to show your own dashboards from the `referral` block (§4.3).
 
 The last four fields — `dailyReportCap`, `reportsToday`, `webhookConfigured` and
 `usageThisMonth` — belong to the retired partner-generated-report API (§13). They are kept
@@ -594,13 +587,13 @@ of `message`.
 | HTTP | `code` | Meaning | What to do |
 |---|---|---|---|
 | 400 | `validation_error` | Body failed validation; details in `message` / `fields`. | Fix the request. Do not retry unchanged. |
-| 401 | `unauthorized` | Missing, malformed, unknown, revoked or expired key. | Check the `Authorization` header and the environment (`rvp_test_` vs `rvp_live_`). Contact support if the key should be valid. |
+| 401 | `unauthorized` | Missing, malformed, unknown, revoked or expired key. | Check the `Authorization` header and that the key starts with `rvp_live_`. Contact support if the key should be valid. |
 | 403 | `partner_suspended` | The key is valid but the account is suspended. | Contact ResidenceVertical. |
 | 403 | `billed_generation_retired` | You called the retired partner-generated-report endpoint (§13). | Sell through checkout links instead (§4.1). |
 | 404 | `not_found` | Unknown resource, or one that belongs to another account. | Check the id. |
 | 410 | `checkout_link_expired` | A checkout link was resolved after its expiry — answered by the **public** resolve endpoint to our own checkout page (§4.1), never to a call you make with your key. | Nothing on your side fails: the buyer sees a calm state that points back at you. Mint a fresh link for the lead. |
-| 429 | *(no JSON body)* | Platform per-IP rate limit at the edge (where the environment applies one). | Back off (honour `Retry-After` if present) and retry; see §11. |
-| 503 | `partner_api_disabled` | The Partner API is switched off on this environment. | Retry later; contact support if it persists. |
+| 429 | *(no JSON body)* | Platform per-IP rate limit at the edge (if one applies). | Back off (honour `Retry-After` if present) and retry; see §11. |
+| 503 | `partner_api_disabled` | The Partner API is switched off. | Retry later; contact support if it persists. |
 
 Any 5xx without a JSON body comes from infrastructure in front of the API (load balancer,
 edge). Treat it as transient and retry with backoff. Minting a checkout link is safe to
@@ -645,10 +638,10 @@ of partner onboarding, before any live traffic. Our privacy policy:
 
 ## 11. Rate limits
 
-Depending on the environment, the platform may apply per-IP limits at the edge (on the
-order of 40 requests/second across all endpoints). Normal integrations never approach
-this: one mint per lead plus a referral poll every few minutes is a handful of requests a
-day. If you do get a `429`, honour `Retry-After` when present and back off.
+The platform may apply per-IP limits at the edge (on the order of 40 requests/second
+across all endpoints). Normal integrations never approach this: one mint per lead plus a
+referral poll every few minutes is a handful of requests a day. If you do get a `429`,
+honour `Retry-After` when present and back off.
 
 Mint one checkout link per lead and reuse it in that lead's context (§4.1) rather than
 minting on every page view — links are reusable until they expire.
@@ -656,9 +649,9 @@ minting on every page view — links are reusable until they expire.
 ## 12. Support and escalation
 
 - Support: `support@residencevertical.ro`.
-- Always include: environment (test/live), your partner slug, the `externalReference` or
-  `referralId` concerned, the `X-RV-Request-Id` of the failing call, the timestamp (UTC),
-  and the HTTP status + `error.code` you received.
+- Always include: your partner slug, the `externalReference` or `referralId` concerned,
+  the `X-RV-Request-Id` of the failing call, the timestamp (UTC), and the HTTP status +
+  `error.code` you received.
 - Key leaks, suspected fraud or an urgent production outage: say so in the subject line and
   we will revoke/rotate keys and investigate with priority.
 - Roadmap items not shipped yet: a push notification for referral conversions (§2.3), a
@@ -685,6 +678,7 @@ used to be invoiced for.
 
 | Version | Date | Notes |
 |---|---|---|
+| v2.0 | 2026-12-01 | **Guide and sample only — the API is unchanged.** The test environment (`gamma.residencevertical.ro`) was removed in October 2026, with its demo site and its `rvp_test_` keys. Use `https://residencevertical.ro` and your `rvp_live_` key instead. §4.4 explains how to test: first with the local mock, then in production with your own key. `rvp_test_` keys now work only with the mock, and the sample refuses to start if you use one anywhere else. |
 | v2.0 | 2026-09-02 | **One program: referral.** Partner-billed report generation ("API mode") is retired — ResidenceVertical never collects money from a partner. That mode's generation call now answers `403 billed_generation_retired` and nothing it produced has been deleted (§13). The guide is restructured around the one program and its two integration tiers — link-only (§3) and API-backed checkout links + referral polling (§4) — and now also documents the public partner name lookup behind the checkout co-branding chip (§8.6), which has been live since v1.4. No referral endpoint or field changed. |
 | v1.4 | 2026-08-21 | **Checkout links + co-branding.** `POST /api/partner/v1/checkout-links` (§4.1) mints a server-attributed `/c/<token>` checkout URL for one property — the buyer lands on our checkout with the address (and, optionally, their email) prefilled; links are **reusable until expiry** (`expiresInHours` 1..720, default 48 h); a public `GET /checkout-links/{token}/resolve` backs the page (new error code `checkout_link_expired`). Per-lead conversion tracking: `GET /referrals` items now carry `externalReference` + `checkoutLinkId`, copied from the link at attribution time (§4.2). Both tiers show a discreet co-branding chip on the checkout — *"Comandă prin partener: &lt;name&gt;"*. The `/p/<your-slug>` link stays as the zero-code option (§3). Additive only. |
 | v1.3 | 2026-08-21 | **Referral program.** You link your users to our checkout via `/p/<your-slug>` (with optional `street` / `number` / `city` prefill parameters), the user pays the normal 50 lei on our checkout with our standard invoice and delivery, and you earn `commissionPct` per **generated** report — **paid to you weekly** by SEPA transfer to your IBAN (gross, B2B; you invoice us for the commission). New: the `referral` block on `GET /me` (§4.3) and `GET /api/partner/v1/referrals` (§4.2); the weekly statement email. Additive only. |

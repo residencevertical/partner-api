@@ -17,9 +17,9 @@
  *   GET  /api/account            the safe subset of GET /me for the storefront: name, commission,
  *                                the link-only `/p/<slug>` URL and your running totals.
  *
- * Run it against the bundled mock (default) or against gamma — one env switch, no code change:
+ * Run it against the bundled mock (default) or against production, with no code change:
  *   node server.js
- *   RV_API_BASE_URL=https://gamma.residencevertical.ro RV_API_KEY=rvp_test_… node server.js
+ *   RV_API_BASE_URL=https://residencevertical.ro RV_API_KEY=rvp_live_… node server.js
  */
 import http from "node:http";
 import { readFile } from "node:fs/promises";
@@ -46,24 +46,25 @@ export function resolveConfig(env = process.env) {
   }
   const mockMode = ["localhost", "127.0.0.1", "::1", "0.0.0.0"].includes(host);
 
-  const apiKey = env.RV_API_KEY ?? (mockMode ? "rvp_test_localmockkey000000000000000000000000" : null);
+  // `||`, not `??`: `.env.example` ships RV_API_KEY empty, and that means "not set".
+  const apiKey = env.RV_API_KEY || (mockMode ? "rvp_test_localmockkey000000000000000000000000" : null);
   if (!apiKey) {
     throw new ConfigError(
       `RV_API_KEY is required when RV_API_BASE_URL points at a real environment (${baseUrl}).\n`
-      + "  ResidenceVertical issues the key; it starts with rvp_test_ (gamma) or rvp_live_ (production).\n"
+      + "  ResidenceVertical issues the key; it starts with rvp_live_.\n"
       + "  Set it and start again:\n"
-      + `      RV_API_BASE_URL=${baseUrl} RV_API_KEY=rvp_test_… node server.js\n`
+      + `      RV_API_BASE_URL=${baseUrl} RV_API_KEY=rvp_live_… node server.js\n`
       + "  Or drop the env vars entirely to run against the bundled mock (node mock-rv-api.js).",
     );
   }
   if (!apiKey.startsWith("rvp_")) {
-    throw new ConfigError(`RV_API_KEY does not look like a Partner API key (expected rvp_test_… or rvp_live_…).`);
+    throw new ConfigError("RV_API_KEY does not look like a Partner API key (expected rvp_live_…, or rvp_test_… for the mock).");
   }
-  if (!mockMode && apiKey.startsWith("rvp_test_") && !baseUrl.includes("gamma")) {
+  if (!mockMode && apiKey.startsWith("rvp_test_")) {
     throw new ConfigError(
-      `RV_API_KEY is a TEST key (rvp_test_…) but RV_API_BASE_URL is ${baseUrl}.\n`
-      + "  Keys are environment-scoped: rvp_test_ works only on https://gamma.residencevertical.ro,\n"
-      + "  rvp_live_ only on https://residencevertical.ro. Using the wrong pair answers 401 unauthorized.",
+      `RV_API_KEY is a mock key (rvp_test_…) but RV_API_BASE_URL is ${baseUrl}.\n`
+      + "  rvp_test_ keys work only with the bundled mock. Use the rvp_live_ key that\n"
+      + "  ResidenceVertical issued you. The real API answers 401 unauthorized to a rvp_test_ key.",
     );
   }
 

@@ -56,8 +56,8 @@ const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 /**
  * @param {object} options
- * @param {string} options.baseUrl        e.g. `https://gamma.residencevertical.ro`
- * @param {string} options.apiKey         `rvp_test_…` / `rvp_live_…` — SERVER SIDE ONLY
+ * @param {string} options.baseUrl        e.g. `https://residencevertical.ro`
+ * @param {string} options.apiKey         `rvp_live_…` (`rvp_test_…` for the mock) — SERVER SIDE ONLY
  * @param {number} [options.timeoutMs]    per attempt (default 20 s)
  * @param {number} [options.maxAttempts]  total attempts per call, retryable failures only
  * @param {number} [options.maxRetryDelayMs] never sleep longer than this between attempts

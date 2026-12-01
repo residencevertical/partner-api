@@ -14,7 +14,7 @@ no code at all.
 - Point it at the real environment with **two environment variables** — no code change.
 - Contract source of truth: the [Partner API integration guide](../GUIDE.md)
   and the OpenAPI document served at `GET /api/partner/v1/openapi.yaml`
-  (`curl https://gamma.residencevertical.ro/api/partner/v1/openapi.yaml`).
+  (`curl https://residencevertical.ro/api/partner/v1/openapi.yaml`).
 
 ## 60-second start
 
@@ -73,8 +73,8 @@ webhook — conversions are read by polling (guide §2.3).
 
 | Variable | Default | Used by | Meaning |
 |---|---|---|---|
-| `RV_API_BASE_URL` | `http://localhost:4010` | `server.js` | Where the Partner API lives. `https://gamma.residencevertical.ro` for the test environment, `https://residencevertical.ro` for production. |
-| `RV_API_KEY` | a fake key in mock mode | `server.js` | Your key. **Required** as soon as `RV_API_BASE_URL` is not localhost. `rvp_test_…` = gamma, `rvp_live_…` = production. |
+| `RV_API_BASE_URL` | `http://localhost:4010` | `server.js` | Where the Partner API lives. Use `https://residencevertical.ro` for production. |
+| `RV_API_KEY` | a fake key in mock mode | `server.js` | Your `rvp_live_…` key. **Required** as soon as `RV_API_BASE_URL` is not localhost. `rvp_test_…` keys work only with the mock. |
 | `PORT` | `4000` | `server.js` | Port of the demo site. |
 | `RV_LEDGER_CACHE_MS` | `5000` | `server.js` | How long the backend serves the referral ledger from cache before polling `GET /referrals` again. Minutes are fine in production (guide §2.3). |
 | `MOCK_PORT` | `4010` | mock | Port of the mock. |
@@ -123,26 +123,24 @@ Mint a link, open it, then reload ten seconds later: the landing flips to the sa
 and the next click on the storefront mints a fresh link for the lead (the backend never serves a
 dead one).
 
-## Pointing it at gamma
+## Pointing it at production
 
 Once ResidenceVertical has issued your key:
 
 ```bash
-RV_API_BASE_URL=https://gamma.residencevertical.ro \
-RV_API_KEY=rvp_test_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx \
+RV_API_BASE_URL=https://residencevertical.ro \
+RV_API_KEY=rvp_live_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx \
 node server.js
 ```
 
 The banner says `Mode: REMOTE`. Nothing else changes — the same `server.js`, the same client.
 
-Notes for the real environment:
+Notes for production:
 
 - Start with `GET /me`: it is the cheapest way to prove a key works.
-  `curl -H "Authorization: Bearer $RV_API_KEY" https://gamma.residencevertical.ro/api/partner/v1/me`
-- On gamma the checkout pages (`/c/<token>`, `/p/<slug>`) sit behind our team access wall; the
-  API does not. An end-to-end purchase test is something we run together at onboarding
-  (guide §4.4). Everything the sample does against `/api/partner` works with your test key at
-  any time.
+  `curl -H "Authorization: Bearer $RV_API_KEY" https://residencevertical.ro/api/partner/v1/me`
+- The sample's API calls charge nobody, but the checkout it opens is the real one. Only a real
+  paid order creates a referral, so plan that test with us first (guide §4.4).
 - Every referral that reaches `earned` on a real environment is a commission we pay you weekly
   by SEPA (guide §2.2); you invoice us for the paid amount. The ledger is the reconciliation
   surface.
@@ -150,7 +148,7 @@ Notes for the real environment:
 ## Tests
 
 ```bash
-node --test          # 38 tests, < 1 s, no dependencies (npm test runs the same thing)
+node --test          # 40 tests, < 1 s, no dependencies (npm test runs the same thing)
 ```
 
 - `test/checkoutLinks.test.js` — checkout links (guide §4.1): the Bearer-keyed mint and its 201
@@ -199,6 +197,6 @@ Everything listens on ephemeral ports, so the suite never collides with a runnin
 
 ## Support
 
-`support@residencevertical.ro` — include the environment (test/live), your partner slug, the
-`externalReference` or `referralId`, the `X-RV-Request-Id` of the failing call, the UTC timestamp
-and the HTTP status + `error.code`.
+`support@residencevertical.ro` — include your partner slug, the `externalReference` or
+`referralId`, the `X-RV-Request-Id` of the failing call, the UTC timestamp and the HTTP status +
+`error.code`.
