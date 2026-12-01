@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * A local MOCK of the ResidenceVertical Partner API (`/api/partner/v1`) — MOCK ONLY, throw it
- * away once you have a real `rvp_test_…` key. It exists so you can build and test your whole
+ * away once you have a real `rvp_live_…` key. It exists so you can build and test your whole
  * integration TODAY, before a key is issued.
  *
  * It implements the documented contract: Bearer auth, the JSON error envelope
@@ -27,9 +27,9 @@ const PARTNER_SLUG = "portal-imobiliar-mock";
 const MAX_BODY_BYTES = 1_000_000;
 
 const OPENAPI_STUB = `# ResidenceVertical Partner API — LOCAL MOCK
-# This is the mock server, not the contract. Fetch the authoritative OpenAPI document from the
-# real environment (public, no authentication):
-#   curl https://gamma.residencevertical.ro/api/partner/v1/openapi.yaml
+# This is the mock server, not the contract. Fetch the authoritative OpenAPI document from
+# production (public, no authentication):
+#   curl https://residencevertical.ro/api/partner/v1/openapi.yaml
 openapi: 3.0.3
 info:
   title: ResidenceVertical Partner API (local mock)
@@ -252,8 +252,8 @@ export function createMockServer(options = {}) {
       return res.end(yaml);
     }
 
-    // The CHECKOUT LANDING a checkout link opens. On a real environment this is the customer SPA
-    // at `https://<env>.residencevertical.ro/c/<token>`; here it is a labelled placeholder that
+    // The CHECKOUT LANDING a checkout link opens. In production this is the customer SPA
+    // at `https://residencevertical.ro/c/<token>`; here it is a labelled placeholder that
     // performs the same public resolve call and renders the prefilled order-form sketch (or the
     // calm expired state). Deliberately OUTSIDE /api/partner/v1 and key-free — the BUYER opens it.
     const checkoutPageMatch = /^\/c\/([^/]+)$/.exec(path);
@@ -317,7 +317,7 @@ export function printBanner(server) {
               GET /checkout-links/{token}/resolve (public — the checkout page's own call)
               GET /me (profile, commission, the referral block)
               GET /referrals (canned referral ledger, consistent with /me's totals)
-              GET /openapi.yaml (mock stub — fetch the real one from gamma)
+              GET /openapi.yaml (mock stub — fetch the real one from production)
               POST /reports → 403 billed_generation_retired (the retired generation API)
 
   Checkout landing: ${base}/c/{token}   (no API key — the buyer opens it)

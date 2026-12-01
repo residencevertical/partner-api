@@ -2,7 +2,7 @@
  * `server.js` — the partner backend — wired to the mock on ephemeral ports.
  *
  * These assert the contract you actually depend on:
- *   - configuration: mock mode needs nothing, a real environment needs a matching key;
+ *   - configuration: mock mode needs nothing, production needs your `rvp_live_` key;
  *   - the button path: one lead = one checkout link, reused while valid, never a duplicate;
  *   - the lead view correlates with the ledger (`GET /referrals`) by `externalReference`, which
  *     is how a backend learns a lead converted;
@@ -11,6 +11,7 @@
  */
 import test from "node:test";
 import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
 import { resolveConfig, ConfigError } from "../server.js";
 import { startMock, startPartner, TEST_KEY } from "./helpers.js";
 
@@ -130,40 +131,68 @@ test("a mint rejected upstream surfaces the error code instead of a stack trace"
   });
 });
 
-test("resolveConfig: mock mode needs nothing, a real environment needs a key", () => {
+test("resolveConfig: mock mode needs nothing, production needs a key", () => {
   const mock = resolveConfig({});
   assert.equal(mock.mockMode, true);
   assert.equal(mock.baseUrl, "http://localhost:4010");
   assert.ok(mock.apiKey.startsWith("rvp_test_"));
 
-  assert.throws(
-    () => resolveConfig({ RV_API_BASE_URL: "https://gamma.residencevertical.ro" }),
-    (error) => {
-      assert.ok(error instanceof ConfigError);
-      assert.match(error.message, /RV_API_KEY is required/);
-      assert.match(error.message, /rvp_test_/);
-      return true;
-    },
-  );
+  for (const RV_API_KEY of [undefined, ""]) {
+    assert.throws(
+      () => resolveConfig({ RV_API_BASE_URL: "https://residencevertical.ro", RV_API_KEY }),
+      (error) => {
+        assert.ok(error instanceof ConfigError);
+        assert.match(error.message, /RV_API_KEY is required/);
+        assert.match(error.message, /rvp_live_/);
+        assert.doesNotMatch(error.message, /rvp_test_/, "a mock key is never the answer here");
+        return true;
+      },
+    );
+  }
 
   assert.throws(
-    () => resolveConfig({ RV_API_BASE_URL: "https://residencevertical.ro", RV_API_KEY: "rvp_test_abc" }),
-    (error) => error instanceof ConfigError && /environment-scoped/.test(error.message),
-  );
-
-  assert.throws(
-    () => resolveConfig({ RV_API_BASE_URL: "https://gamma.residencevertical.ro", RV_API_KEY: "not-a-key" }),
+    () => resolveConfig({ RV_API_BASE_URL: "https://residencevertical.ro", RV_API_KEY: "not-a-key" }),
     (error) => error instanceof ConfigError && /does not look like a Partner API key/.test(error.message),
   );
 
   const remote = resolveConfig({
-    RV_API_BASE_URL: "https://gamma.residencevertical.ro/",
-    RV_API_KEY: "rvp_test_abc",
+    RV_API_BASE_URL: "https://residencevertical.ro/",
+    RV_API_KEY: "rvp_live_abc",
     PORT: "4321",
     RV_LEDGER_CACHE_MS: "30000",
   });
   assert.equal(remote.mockMode, false);
-  assert.equal(remote.baseUrl, "https://gamma.residencevertical.ro");
+  assert.equal(remote.baseUrl, "https://residencevertical.ro");
+  assert.equal(remote.apiKey, "rvp_live_abc");
   assert.equal(remote.port, 4321);
   assert.equal(remote.ledgerCacheMs, 30000);
+});
+
+test("resolveConfig: a rvp_test_ key works only with the mock, whatever the host is called", () => {
+  for (const RV_API_BASE_URL of ["http://localhost:4010", "http://127.0.0.1:4010"]) {
+    assert.equal(resolveConfig({ RV_API_BASE_URL, RV_API_KEY: "rvp_test_abc" }).apiKey, "rvp_test_abc");
+  }
+
+  // The second host is the retired test environment, the one place these keys used to work.
+  for (const RV_API_BASE_URL of ["https://residencevertical.ro", "https://gamma.residencevertical.ro"]) {
+    assert.throws(
+      () => resolveConfig({ RV_API_BASE_URL, RV_API_KEY: "rvp_test_abc" }),
+      (error) => error instanceof ConfigError
+        && /work only with the bundled mock/.test(error.message)
+        && /rvp_live_/.test(error.message),
+      RV_API_BASE_URL,
+    );
+  }
+});
+
+test("the shipped .env.example starts against the mock as it is", async () => {
+  const file = await readFile(new URL("../.env.example", import.meta.url), "utf8");
+  const settings = Object.fromEntries(file.split("\n")
+    .filter((line) => /^[A-Z_]+=/.test(line))
+    .map((line) => [line.slice(0, line.indexOf("=")), line.slice(line.indexOf("=") + 1)]));
+  assert.equal(settings.RV_API_KEY, "", "no key ships in the example");
+
+  const config = resolveConfig(settings);
+  assert.equal(config.mockMode, true);
+  assert.ok(config.apiKey.startsWith("rvp_test_"));
 });

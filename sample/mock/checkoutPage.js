@@ -2,7 +2,7 @@
  * MOCK ONLY (throw this file away) — a STAND-IN for the ResidenceVertical CHECKOUT LANDING a
  * checkout link opens (`/c/<token>`, guide §4.1).
  *
- * On a real environment the buyer's browser opens `https://<env>.residencevertical.ro/c/<token>`
+ * In production the buyer's browser opens `https://residencevertical.ro/c/<token>`
  * and the page resolves the token, stores the partner attribution and continues into the normal
  * order form with the address prefilled and the discreet co-branding chip
  * "Comandă prin partener: <name>". The mock has no SPA, so this placeholder does the one thing
@@ -62,7 +62,7 @@ export function renderCheckoutLandingPage({ token }) {
 <body>
 <div class="mockbar">
   <strong>Pagină demonstrativă</strong> — pe mediul real, un link de comandă deschide
-  checkout-ul ResidenceVertical (<code>https://gamma.residencevertical.ro/c/&lt;token&gt;</code>):
+  checkout-ul ResidenceVertical (<code>https://residencevertical.ro/c/&lt;token&gt;</code>):
   formularul de comandă cu adresa precompletată, plata cu cardul și livrarea raportului. Aici
   randăm doar o schiță a acestuia, după același apel public de rezolvare a tokenului.
 </div>

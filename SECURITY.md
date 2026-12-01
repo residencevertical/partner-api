@@ -25,10 +25,10 @@ those to the same address; they are simply not defects in this repository.
 
 Two things carry the security weight of a partner integration:
 
-**Your API key is server-side only.** `rvp_test_…` and `rvp_live_…` keys must never reach a
-browser, a mobile app, or a public repository. They authenticate as your account — whoever
-holds one can mint checkout links in your name and read your referral ledger. If one is
-exposed, email us and we will revoke and reissue it.
+**Your API key is server-side only.** `rvp_live_…` keys must never reach a browser, a mobile
+app, or a public repository. They authenticate as your account — whoever holds one can mint
+checkout links in your name and read your referral ledger. If one is exposed, email us and we
+will revoke and reissue it.
 
 **A checkout link is for one buyer.** The `/c/<token>` URL you mint carries the address and,
 if you sent it, the buyer's email — the public resolve endpoint returns them to whoever opens
