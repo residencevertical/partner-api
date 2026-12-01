@@ -398,13 +398,18 @@ All examples use the production base URL. Every path is prefixed with `/api/part
 
 ## 6. Authentication and key handling
 
-Every endpoint except the three public ones — `GET /openapi.yaml` (§8.5), the checkout-link
-resolve (§8.2) and the partner name lookup (§8.6), all three called by our own pages or your
-tooling rather than by your backend — requires:
+Every endpoint requires the header below, except two report calls (explained after it) and the
+three public ones — `GET /openapi.yaml` (§8.5), the checkout-link resolve (§8.2) and the partner
+name lookup (§8.6), all three called by our own pages or your tooling rather than by your
+backend:
 
 ```http
 Authorization: Bearer rvp_live_XXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX
 ```
+
+The two report calls are for reports made with the retired generation API (§13). They can use a
+report view token, sent as the `t` query parameter. `GET /reports/{reportRequestId}/view-data`
+takes only the token, and `GET /reports/{reportRequestId}/pdf` takes either the token or your key.
 
 Rules:
 
@@ -412,6 +417,10 @@ Rules:
   browser JavaScript, mobile apps, HTML, public repositories or client-side config — anyone
   holding the key can mint checkout links on your account and read your referral ledger.
 - **HTTPS only.** Plain HTTP is not served.
+- **Send your own `User-Agent`**, such as `User-Agent: your-company/1.0`. Cloudflare, which
+  protects this API, refuses the default one of some libraries, such as Python's `urllib`. It
+  answers `403` with the plain text `error code: 1010`. That answer has no JSON error and no
+  `X-RV-Request-Id`, because your call never reached the API.
 - **Rotation.** ResidenceVertical can issue several keys per account (for example one per
   server or per staging/production deployment). Ask for a new key, switch your servers over,
   then ask us to revoke the old one — there is no downtime.
@@ -421,8 +430,8 @@ Rules:
   handed to you through a secure channel; we only store a hash and the first 16 characters
   (`rvp_live_AbCd123`) for display. Keep your own copy safe.
 
-Every response, success or error, carries an `X-RV-Request-Id` header. Log it next to your
-own request id — support will ask for it.
+Every response from the API, success or error, carries an `X-RV-Request-Id` header. Log it next
+to your own request id — support will ask for it.
 
 ## 7. Quick start (curl)
 
@@ -465,9 +474,10 @@ node server.js        # the demo site + its backend, on :4000  → http://localh
 ```
 
 Zero dependencies — Node.js ≥ 20 built-ins only, no `npm install`. The mock speaks the contract
-described here: Bearer auth, the error envelope and every `error.code`, `X-RV-Request-Id`,
-**server-minted checkout links** (`POST /checkout-links`, the public resolve and a stand-in
-`/c/<token>` checkout landing with the co-branding chip), and a canned referral ledger on
+described here: Bearer auth, the error envelope and every `error.code` except
+`partner_suspended` and `partner_api_disabled`, `X-RV-Request-Id`, **server-minted checkout
+links** (`POST /checkout-links`, the public resolve and a stand-in `/c/<token>` checkout
+landing with the co-branding chip), and a canned referral ledger on
 `GET /referrals` whose money agrees with the `/me` `referral` block (§4.2, §4.3), so you can
 build your integration and your payout reconciliation before a single real referral exists.
 `MOCK_CHECKOUT_LINK_TTL_SECONDS` compresses a link's lifetime into a few seconds so you can
@@ -590,6 +600,7 @@ of `message`.
 | 401 | `unauthorized` | Missing, malformed, unknown, revoked or expired key. | Check the `Authorization` header and that the key starts with `rvp_live_`. Contact support if the key should be valid. |
 | 403 | `partner_suspended` | The key is valid but the account is suspended. | Contact ResidenceVertical. |
 | 403 | `billed_generation_retired` | You called the retired partner-generated-report endpoint (§13). | Sell through checkout links instead (§4.1). |
+| 403 | *(no JSON body, only the text `error code: 1010`)* | Cloudflare refused your `User-Agent`, so the call never reached the API. | Send your own `User-Agent` (§6), then try again. |
 | 404 | `not_found` | Unknown resource, or one that belongs to another account. | Check the id. |
 | 410 | `checkout_link_expired` | A checkout link was resolved after its expiry — answered by the **public** resolve endpoint to our own checkout page (§4.1), never to a call you make with your key. | Nothing on your side fails: the buyer sees a calm state that points back at you. Mint a fresh link for the lead. |
 | 429 | *(no JSON body)* | Platform per-IP rate limit at the edge (if one applies). | Back off (honour `Retry-After` if present) and retry; see §11. |
@@ -678,6 +689,7 @@ used to be invoiced for.
 
 | Version | Date | Notes |
 |---|---|---|
+| v2.0 | 2026-12-01 | **Guide only — the API is unchanged.** §6 now tells you to send your own `User-Agent`, and §9 lists the `403` you get if Cloudflare refuses it. §6 also names two report calls that can use a view token instead of your key. §7 no longer says that the mock returns every error code. |
 | v2.0 | 2026-12-01 | **Guide and sample only — the API is unchanged.** The test environment (`gamma.residencevertical.ro`) was removed in October 2026, with its demo site and its `rvp_test_` keys. Use `https://residencevertical.ro` and your `rvp_live_` key instead. §4.4 explains how to test: first with the local mock, then in production with your own key. `rvp_test_` keys now work only with the mock, and the sample refuses to start if you use one anywhere else. |
 | v2.0 | 2026-09-02 | **One program: referral.** Partner-billed report generation ("API mode") is retired — ResidenceVertical never collects money from a partner. That mode's generation call now answers `403 billed_generation_retired` and nothing it produced has been deleted (§13). The guide is restructured around the one program and its two integration tiers — link-only (§3) and API-backed checkout links + referral polling (§4) — and now also documents the public partner name lookup behind the checkout co-branding chip (§8.6), which has been live since v1.4. No referral endpoint or field changed. |
 | v1.4 | 2026-08-21 | **Checkout links + co-branding.** `POST /api/partner/v1/checkout-links` (§4.1) mints a server-attributed `/c/<token>` checkout URL for one property — the buyer lands on our checkout with the address (and, optionally, their email) prefilled; links are **reusable until expiry** (`expiresInHours` 1..720, default 48 h); a public `GET /checkout-links/{token}/resolve` backs the page (new error code `checkout_link_expired`). Per-lead conversion tracking: `GET /referrals` items now carry `externalReference` + `checkoutLinkId`, copied from the link at attribution time (§4.2). Both tiers show a discreet co-branding chip on the checkout — *"Comandă prin partener: &lt;name&gt;"*. The `/p/<your-slug>` link stays as the zero-code option (§3). Additive only. |
